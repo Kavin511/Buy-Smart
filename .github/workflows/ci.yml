@@ -159,12 +159,11 @@ jobs:
 
       - name: Mobile — run the React Native tree in a browser and check
         run: |
-          npm run export:web -w @buy-smart/mobile
+          npm run export:web:e2e -w @buy-smart/mobile
           npx --yes http-server packages/mobile/dist-web -p 4174 --silent > /tmp/rnweb.log 2>&1 &
           for i in $(seq 1 20); do curl -sf localhost:4174/ > /dev/null && break; sleep 1; done
           npm run e2e:mobile
         env:
-          APP_VARIANT: development
           EXPO_PUBLIC_API_URL: http://localhost:8787
 
       - name: Logs

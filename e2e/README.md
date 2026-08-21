@@ -16,8 +16,10 @@ cd packages/api && CORS_ORIGINS=http://localhost:4174 PORT=8787 npm start &
 
 # 2. Export and serve the RN web build
 cd packages/mobile
-APP_VARIANT=development EXPO_PUBLIC_API_URL=http://localhost:8787 \
-  npx expo export --platform web --output-dir dist-web --clear
+# Uses the development variant and a local API on purpose. Plain `export:web`
+# builds against the *production* API URL — which is correct for a release and
+# useless for a local run, since nothing answers at that origin.
+npm run export:web:e2e
 npx serve dist-web -l 4174      # or: python3 -m http.server 4174
 
 # 3. Run the checks

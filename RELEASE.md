@@ -66,6 +66,10 @@ Check specifically what the browser run could not:
       a round-icon launcher.
 - [ ] `buysmart://compare?url=…` opens the app and starts a comparison.
 - [ ] Back-button behaviour and edge-to-edge insets look right.
+- [ ] **Watchlist → Delete my data** actually deletes. The confirmation uses
+      `Alert.alert`, which React Native Web does not implement, so the browser
+      run could only verify that the button renders — not that confirming it
+      calls the server. The endpoint itself is covered by unit tests.
 
 ### 2. Set the real values
 
