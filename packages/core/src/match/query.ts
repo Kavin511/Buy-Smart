@@ -41,21 +41,29 @@ export function searchQueryForOffer(offer: Offer, maxTerms = 6): string {
     }
   }
 
-  // Then the specs that separate this SKU from its siblings.
+  // Then the product's own words, but only when there is no model number to
+  // lean on. "Sony WH-1000XM5" is a better query than "Sony WH-1000XM5 wireless
+  // noise cancelling headphones" — every extra word is another term the target
+  // marketplace's search can fail to satisfy.
+  //
+  // These come before the specs so the query reads the way a shopper would type
+  // it ("Apple iphone blue 128gb", not "Apple 128gb iphone blue"), which is also
+  // the order search engines tend to weight.
+  if (!hasModel) {
+    for (const token of fingerprint.tokens) {
+      if (terms.length >= maxTerms - 1) break;
+      // Short numeric tokens are kept: a generation number like the "15" in
+      // "iPhone 15" is two characters and is the single most important term in
+      // the query. A length filter alone throws it away and the search comes
+      // back with every iPhone ever made.
+      if (token.length >= 3 || /^\d+$/.test(token)) push(token);
+    }
+  }
+
+  // Finally the specs that separate this SKU from its siblings.
   for (const name of ['storage', 'ram', 'screen_size', 'volume', 'net_weight', 'pack_count']) {
     const value = fingerprint.attributes[name];
     if (value?.kind === 'quantity' && value.unit !== 'count') push(`${value.value}${value.unit}`);
-  }
-
-  // Pad with the most distinctive remaining words only when we have no model
-  // number to lean on. "Sony WH-1000XM5" is a better query than "Sony
-  // WH-1000XM5 wireless noise cancelling headphones" — every extra word is
-  // another term the target marketplace's search can fail to satisfy.
-  if (!hasModel) {
-    for (const token of fingerprint.tokens) {
-      if (terms.length >= maxTerms) break;
-      if (token.length >= 3) push(token);
-    }
   }
 
   return terms.slice(0, maxTerms).join(' ');

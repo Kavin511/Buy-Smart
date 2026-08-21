@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+# A new push supersedes an in-flight run on the same ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep CI on the fixture providers. No credentials, no marketplace traffic,
+  # and the full request path is still exercised end to end.
+  PROVIDER_MODE: fixture
+  ALLOW_PAGE_READS: 'false'
+
+jobs:
+  verify:
+    name: Typecheck and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22.18+ runs TypeScript natively, which is what lets the backend
+          # ship with no build step.
+          node-version: '22.18'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck every package
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+  build:
+    name: Build web and extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+          cache: npm
+      - run: npm ci
+
+      - name: Build web
+        run: npm run build -w @buy-smart/web
+
+      - name: Build and verify extension packages
+        run: npm run build -w @buy-smart/extension
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-packages
+          path: |
+            packages/extension/dist-chrome
+            packages/extension/dist-firefox
+          retention-days: 14
+
+  smoke:
+    name: API smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+          cache: npm
+      - run: npm ci
+
+      - name: Boot the API and compare a real product
+        run: |
+          npm run start -w @buy-smart/api > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf localhost:8787/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf localhost:8787/health | tee /dev/stderr | grep -q '"status":"ok"'
+
+          # A comparison must find matches and report a saving. If the matcher
+          # regresses to finding nothing, the tests might still pass while the
+          # product is useless — so assert on the outcome, not just the status.
+          BODY=$(curl -sf -X POST localhost:8787/v1/compare \
+            -H 'content-type: application/json' \
+            -d '{"url":"https://www.amazon.in/dp/B0CHX1W1XY"}')
+          echo "$BODY" | node -e '
+            let raw = "";
+            process.stdin.on("data", (c) => { raw += c; });
+            process.stdin.on("end", () => {
+              const result = JSON.parse(raw);
+              const fail = (message) => { console.error("smoke failed:", message); process.exit(1); };
+              if (!result.matches?.length) fail("no matches returned");
+              if (!result.best) fail("no best offer");
+              if (result.savings.minor <= 0) fail("no saving found");
+              if (result.matches.some((m) => m.verdict === "different")) fail("a rejected match leaked into the response");
+              console.log(`ok: ${result.matches.length} matches, saving ${result.savings.display}`);
+            });
+          '
+
+      - name: API log
+        if: failure()
+        run: cat /tmp/api.log
+
+  mobile:
+    name: Mobile bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+          cache: npm
+      - run: npm ci
+
+      # Bundling is the strongest check available without a device: it proves
+      # Metro resolves the shared workspace packages and the whole app compiles.
+      - name: Bundle with Metro
+        run: npm run bundle:check -w @buy-smart/mobile
