@@ -108,7 +108,7 @@ const DESCRIPTORS: readonly MarketplaceDescriptor[] = [
     country: 'IN',
     currency: 'INR',
     affiliateNetwork: 'reliance_affiliate',
-    categories: ['electronics', 'mobiles', 'computers', 'appliances'],
+    categories: ['electronics', 'mobiles', 'computers', 'appliances', 'home'],
     url: {
       patterns: [/\/(?:product|p)\/(?<id>[a-z0-9-]*?(\d{6,}))(?:[/?#]|$)/i],
       canonical: (id) => `https://www.reliancedigital.in/product/${id}`,
@@ -147,7 +147,7 @@ const DESCRIPTORS: readonly MarketplaceDescriptor[] = [
     country: 'IN',
     currency: 'INR',
     affiliateNetwork: 'reliance_affiliate',
-    categories: ['grocery', 'home', 'electronics', 'fashion'],
+    categories: ['grocery', 'beauty', 'home', 'appliances', 'electronics', 'fashion', 'toys'],
     url: {
       patterns: [/\/p\/[a-z0-9-]+\/[a-z0-9-]+\/(?<id>\d{6,})(?:[/?#]|$)/i, /\/p\/(?<id>\d{6,})(?:[/?#]|$)/],
       canonical: (id) => `https://www.jiomart.com/p/${id}`,

@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractUrlFromText, isSupportedUrl, parseProductUrl, refKey } from './index.ts';
+import { extractUrlFromText, isSupportedUrl, marketplacesForCategory, parseProductUrl, refKey } from './index.ts';
 
 describe('parseProductUrl', () => {
   const cases: Array<[string, string, string]> = [
@@ -59,5 +59,39 @@ describe('parseProductUrl', () => {
       extractUrlFromText('look at this https://www.flipkart.com/x/p/itm1?pid=ABC deal!'),
       'https://www.flipkart.com/x/p/itm1?pid=ABC',
     );
+  });
+});
+
+describe('marketplace registry coverage', () => {
+  test('every category has at least two marketplaces to compare against', () => {
+    // A comparison needs somewhere to compare *to*. A category served by one
+    // marketplace can never produce a result, and a mis-tagged registry entry
+    // silently removes a shop from a fan-out with no error anywhere.
+    const categories = [
+      'electronics', 'mobiles', 'computers', 'appliances', 'fashion',
+      'beauty', 'grocery', 'home', 'books', 'toys', 'sports',
+    ] as const;
+    for (const category of categories) {
+      const shops = marketplacesForCategory(category);
+      assert.ok(shops.length >= 2, `${category} is served by only ${shops.length} marketplace(s)`);
+    }
+  });
+
+  test('the marketplaces holding fixture data are reachable for their categories', () => {
+    // These pairings are what the demo catalog relies on; if a registry edit
+    // drops one, the app silently stops finding matches for that category.
+    const expected: Array<[string, string]> = [
+      ['beauty', 'jiomart'],
+      ['beauty', 'nykaa'],
+      ['grocery', 'jiomart'],
+      ['mobiles', 'croma'],
+      ['electronics', 'vijay_sales'],
+      ['fashion', 'ajio'],
+      ['computers', 'flipkart'],
+    ];
+    for (const [category, marketplace] of expected) {
+      const ids = marketplacesForCategory(category as never).map((m) => m.id);
+      assert.ok(ids.includes(marketplace), `${marketplace} is missing from the ${category} fan-out`);
+    }
   });
 });
