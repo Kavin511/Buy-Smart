@@ -1,0 +1,27 @@
+{
+  "name": "@buy-smart/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Buy Smart browser extension (Manifest V3) for Chrome, Edge and Firefox.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/make-icons.mjs && vite build && vite build -c vite.content.config.ts && node scripts/package.mjs && node scripts/verify.mjs",
+    "dev": "vite build --watch",
+    "typecheck": "tsc -p tsconfig.json",
+    "verify": "node scripts/verify.mjs",
+    "package": "node scripts/package.mjs && node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "@buy-smart/client": "*",
+    "@buy-smart/core": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.7"
+  }
+}
