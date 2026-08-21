@@ -126,7 +126,7 @@ is no build step and nothing to compile natively.
 ## Commands
 
 ```bash
-npm test                 # 145 tests across core, providers, client, api
+npm test                 # 147 tests across core, providers, client, api
 npm run typecheck        # all seven packages
 npm run build            # web bundle + both extension packages
 npm run dev:api          # API with --watch
