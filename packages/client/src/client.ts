@@ -135,6 +135,16 @@ export class BuySmartClient {
   }
 
   /**
+   * Erase everything the service holds for this install.
+   *
+   * Irreversible. Both app stores require a deletion path that does not depend
+   * on having an account to sign into.
+   */
+  deleteMyData(): Promise<{ deleted: { alerts: number; devices: number } }> {
+    return this.request('/v1/me', { method: 'DELETE' });
+  }
+
+  /**
    * Register this install's push token so price-drop alerts can reach it.
    *
    * The response reports whether the server can actually deliver, so a client

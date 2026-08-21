@@ -16,5 +16,11 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173, proxy },
   preview: { port: 4173, proxy },
-  build: { outDir: 'dist', sourcemap: true },
+  build: {
+    outDir: 'dist',
+    // 'hidden' still emits maps — so they can be uploaded to an error reporter —
+    // but does not reference them from the bundle. Plain `true` publishes the
+    // entire original source to anyone who opens devtools.
+    sourcemap: 'hidden',
+  },
 });

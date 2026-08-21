@@ -3,19 +3,50 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+
     <title>Buy Smart — the same product, cheaper</title>
     <meta
       name="description"
-      content="Paste any product link from Amazon, Flipkart, Myntra and more. Buy Smart finds the same product on other shops and ranks it by what you actually pay, delivery included."
+      content="Paste any product link from Amazon, Flipkart, Myntra, AJIO, Croma and more. Buy Smart finds the same product on other shops and ranks it by what you actually pay, delivery included."
     />
-    <meta name="theme-color" content="#0b1120" />
+    <link rel="canonical" href="https://buysmart.example/" />
+
+    <!-- Theme colour per scheme so the browser chrome matches the page. -->
+    <meta name="theme-color" content="#2f5bd7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5bd7'/%3E%3Ctext x='16' y='23' font-family='system-ui,sans-serif' font-size='19' font-weight='700' text-anchor='middle' fill='white'%3E%E2%82%B9%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5bd7'/%3E%3Cpath d='M16 7v11M10 16l6 7 6-7' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Buy Smart" />
+    <meta property="og:title" content="Buy Smart — the same product, cheaper" />
+    <meta
+      property="og:description"
+      content="Paste a product link. We check every other shop and rank by what you actually pay, delivery included."
+    />
+    <meta property="og:image" content="/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+
+    <!--
+      Defence in depth. The real Content-Security-Policy belongs on the HTTP
+      response (see deploy/headers in RELEASE.md) — a meta CSP cannot express
+      frame-ancestors and is ignored by some directives. These two are honoured
+      in markup and cost nothing.
+    -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      Buy Smart compares live prices across shops, which needs JavaScript. Please enable it and reload.
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

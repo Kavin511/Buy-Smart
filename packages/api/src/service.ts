@@ -256,6 +256,13 @@ export class ComparisonService {
     });
   }
 
+  /** Erase every trace of one install. Irreversible and deliberately so. */
+  deleteUserData(userId: string): { alerts: number; devices: number } {
+    const removed = this.store.deleteUserData(userId);
+    this.logger.info('user_data_deleted', removed);
+    return removed;
+  }
+
   listAlerts(userId: string): PriceAlert[] {
     return this.store.listAlerts(userId);
   }

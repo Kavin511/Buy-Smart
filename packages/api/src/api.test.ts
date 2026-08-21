@@ -257,3 +257,48 @@ describe('GET /v1/search', () => {
     assert.equal((await fetch(`${base}/v1/search`)).status, 400);
   });
 });
+
+describe('DELETE /v1/me', () => {
+  const user = { 'x-user-id': 'deletion-test-user' };
+
+  test('erases the watchlist and reports what went', async () => {
+    await post('/v1/alerts', { url: IPHONE, targetPrice: 65000 }, user);
+    await post('/v1/devices', { token: 'ExponentPushToken[del]', platform: 'android' }, user);
+
+    const res = await fetch(`${base}/v1/me`, { method: 'DELETE', headers: user });
+    assert.equal(res.status, 200);
+    const body = await res.json() as { deleted: { alerts: number; devices: number } };
+    assert.equal(body.deleted.alerts, 1);
+    assert.equal(body.deleted.devices, 1);
+
+    const after = await fetch(`${base}/v1/alerts`, { headers: user });
+    assert.equal((await after.json() as { alerts: unknown[] }).alerts.length, 0);
+  });
+
+  test('requires a client id', async () => {
+    assert.equal((await fetch(`${base}/v1/me`, { method: 'DELETE' })).status, 400);
+  });
+});
+
+describe('POST /v1/devices', () => {
+  const user = { 'x-user-id': 'device-test-user' };
+
+  test('registers a token and says whether delivery is possible', async () => {
+    const res = await post('/v1/devices', { token: 'ExponentPushToken[abc]', platform: 'android' }, user);
+    assert.equal(res.status, 201);
+    const body = await res.json() as { registered: boolean; deliveryEnabled: boolean };
+    assert.equal(body.registered, true);
+    // No EXPO_ACCESS_TOKEN in tests, so the server must admit it cannot deliver.
+    assert.equal(body.deliveryEnabled, false);
+  });
+
+  test('rejects an unknown platform and a missing token', async () => {
+    assert.equal((await post('/v1/devices', { token: 'x', platform: 'symbian' }, user)).status, 400);
+    assert.equal((await post('/v1/devices', { platform: 'android' }, user)).status, 400);
+  });
+
+  test('rejects an implausibly long token', async () => {
+    const res = await post('/v1/devices', { token: 'x'.repeat(600), platform: 'ios' }, user);
+    assert.equal(res.status, 400);
+  });
+});

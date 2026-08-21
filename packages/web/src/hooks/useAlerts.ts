@@ -7,6 +7,7 @@ export function useAlerts(): {
   error: string | null;
   add: (url: string, targetPrice: number) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  removeAll: () => Promise<void>;
   refresh: () => Promise<void>;
 } {
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
@@ -47,5 +48,16 @@ export function useAlerts(): {
     }
   }, [refresh]);
 
-  return { alerts, error, add, remove, refresh };
+  const removeAll = useCallback(async () => {
+    try {
+      await api.deleteMyData();
+      setAlerts([]);
+      setError(null);
+    } catch {
+      setError('Could not delete your data. Please try again.');
+      await refresh();
+    }
+  }, [refresh]);
+
+  return { alerts, error, add, remove, removeAll, refresh };
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { relativeTime, type AlertDto } from '@buy-smart/client';
 import { getClient } from '../api.ts';
 import { useTheme } from '../theme.ts';
@@ -30,6 +30,38 @@ export function WatchlistScreen({ onCompare }: { onCompare: (url: string) => voi
     }
   };
 
+  /**
+   * Erase everything held for this install.
+   *
+   * Confirmed first because it cannot be undone, and reachable from inside the
+   * app because that is what the stores require — there is no account to sign
+   * into and no support address to email.
+   */
+  const deleteEverything = (): void => {
+    Alert.alert(
+      'Delete your data?',
+      'This removes your watchlist and stops all price alerts. It cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                const client = await getClient();
+                await client.deleteMyData();
+                setAlerts([]);
+              } catch {
+                await load();
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   if (alerts === null) {
     return (
       <View style={styles.centre}>
@@ -54,6 +86,15 @@ export function WatchlistScreen({ onCompare }: { onCompare: (url: string) => voi
       data={alerts}
       keyExtractor={(item) => item.id}
       contentContainerStyle={{ padding: 16 }}
+      ListFooterComponent={
+        <Pressable
+          accessibilityRole="button"
+          onPress={deleteEverything}
+          style={[styles.deleteRow, { borderColor: t.border }]}
+        >
+          <Text style={[styles.deleteText, { color: t.bad }]}>Delete my data</Text>
+        </Pressable>
+      }
       renderItem={({ item }) => (
         <View style={[styles.row, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Text style={[styles.rowTitle, { color: t.text }]} numberOfLines={2}>{item.productTitle}</Text>
@@ -85,4 +126,6 @@ const styles = StyleSheet.create({
   rowActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 6 },
   chipText: { fontSize: 12.5, fontWeight: '600' },
+  deleteRow: { marginTop: 18, borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  deleteText: { fontSize: 13, fontWeight: '600' },
 });

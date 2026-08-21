@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "bundle:check": "expo export --platform android --output-dir .expo-export-check --clear",
     "web": "expo start --web",
-    "export:web": "expo export --platform web --output-dir dist-web"
+    "export:web": "expo export --platform web --output-dir dist-web --clear"
   },
   "dependencies": {
     "@buy-smart/client": "*",

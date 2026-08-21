@@ -126,7 +126,9 @@ is no build step and nothing to compile natively.
 ## Commands
 
 ```bash
-npm test                 # 147 tests across core, providers, client, api
+npm test                 # 173 unit tests across core, providers, client, api
+npm run e2e:web          # web app under its production CSP (needs a built bundle)
+npm run e2e:mobile       # the React Native tree driven in a browser
 npm run typecheck        # all seven packages
 npm run build            # web bundle + both extension packages
 npm run dev:api          # API with --watch
@@ -148,6 +150,8 @@ Load the extension from `packages/extension/dist-chrome` via
 | `GET /v1/search?q=` | text search across marketplaces |
 | `GET /v1/products/:refKey/history` | recorded price series |
 | `POST/GET/DELETE /v1/alerts` | price watchlist, owned by an `x-user-id` header |
+| `POST /v1/devices` | register a push token for price-drop alerts |
+| `DELETE /v1/me` | erase everything held for this install |
 | `GET /r/:clickId` | tracked affiliate redirect |
 | `GET /health` | readiness and which provider mode is live |
 
@@ -165,15 +169,25 @@ else. See [docs/compliance.md](docs/compliance.md).
 
 Honest list, so nobody discovers these the hard way:
 
-- **Notification delivery.** Alerts are evaluated on an hourly sweep and the API
-  reports which are due, but nothing sends a push or an email yet.
+- **iOS.** The code is cross-platform and the config carries the iOS privacy
+  manifest, but nothing has been built, run or submitted for it.
 - **The mobile share sheet.** Clipboard detection and deep links work today.
   Accepting an Android `ACTION_SEND` intent or an iOS share extension needs a
   native dev build and a config plugin.
 - **Live search coverage.** Amazon and Flipkart have official APIs. The rest
   rely on reading public product pages, which works but needs ongoing
   maintenance — see [docs/compliance.md](docs/compliance.md).
-- **Device testing.** The mobile app is verified by bundling, not on hardware.
+- **Native Android verification.** The app's real component tree is driven in a
+  browser by `npm run e2e:mobile`, which covers logic, layout and copy — but it
+  has never run on a device or emulator, so native modules, permission dialogs
+  and the Gradle build are unverified. See [RELEASE.md](RELEASE.md).
+- **Crash reporting.** `ErrorBoundary` takes an `onError` hook on both web and
+  mobile; nothing is wired to it yet.
+
+## Releasing
+
+See [RELEASE.md](RELEASE.md) for what each surface needs, the Play Data Safety
+answers, and an honest list of what is still unverified.
 
 ## Licence
 

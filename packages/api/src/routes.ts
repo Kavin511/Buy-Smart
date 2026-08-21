@@ -215,6 +215,20 @@ export function buildRouter(deps: RouteDeps): Router {
   });
 
   /**
+   * Delete everything held for this install.
+   *
+   * Both app stores require a deletion path that does not depend on having an
+   * account to sign into, which is why this is keyed on the same client id that
+   * owns the watchlist.
+   */
+  router.delete('/v1/me', (ctx) => {
+    const user = userId(ctx);
+    if (!user) return badRequest('Provide an `x-user-id` header.');
+    const removed = service.deleteUserData(user);
+    return { status: 200, body: { deleted: removed } };
+  });
+
+  /**
    * Outbound click tracking.
    *
    * Comparison responses hand out `/r/<clickId>` rather than the affiliate URL

@@ -202,3 +202,42 @@ describe('SqliteStore persistence', () => {
     }
   });
 });
+
+describe('data deletion', () => {
+  for (const [name, make] of implementations) {
+    test(`${name} erases everything for one install and nothing for another`, () => {
+      const { store, cleanup } = make();
+      try {
+        const base = {
+          ref: REF, refKey: KEY, productTitle: 'iPhone 15',
+          targetPrice: fromMajor(60000, 'INR'), createdAt: T0,
+        };
+        store.createAlert({ id: 'a1', userId: 'alice', ...base });
+        store.createAlert({ id: 'a2', userId: 'alice', ...base });
+        store.createAlert({ id: 'b1', userId: 'bob', ...base });
+        store.registerDevice({ token: 'ExponentPushToken[a]', userId: 'alice', platform: 'android', registeredAt: T0, lastSeenAt: T0 });
+        store.registerDevice({ token: 'ExponentPushToken[b]', userId: 'bob', platform: 'ios', registeredAt: T0, lastSeenAt: T0 });
+        store.recordPrice(REF, { at: T0, price: fromMajor(1000, 'INR'), inStock: true });
+
+        const removed = store.deleteUserData('alice');
+        assert.deepEqual(removed, { alerts: 2, devices: 1 });
+        assert.equal(store.listAlerts('alice').length, 0);
+        assert.equal(store.devicesFor('alice').length, 0);
+
+        assert.equal(store.listAlerts('bob').length, 1, "bob's data must be untouched");
+        assert.equal(store.devicesFor('bob').length, 1);
+        assert.equal(
+          store.priceHistory(KEY).length, 1,
+          'price observations are facts about products, not people, and are kept',
+        );
+      } finally { cleanup(); }
+    });
+
+    test(`${name} deleting an unknown install is a no-op`, () => {
+      const { store, cleanup } = make();
+      try {
+        assert.deepEqual(store.deleteUserData('nobody'), { alerts: 0, devices: 0 });
+      } finally { cleanup(); }
+    });
+  }
+});

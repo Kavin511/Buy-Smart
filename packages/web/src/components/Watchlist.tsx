@@ -3,11 +3,12 @@ import type { AlertDto } from '@buy-smart/client';
 import { relativeTime } from '@buy-smart/client';
 
 export function Watchlist({
-  alerts, onRemove, onOpen,
+  alerts, onRemove, onOpen, onDeleteAll,
 }: {
   alerts: readonly AlertDto[];
   onRemove: (id: string) => void;
   onOpen: (url: string) => void;
+  onDeleteAll: () => void;
 }): ReactNode {
   if (alerts.length === 0) return null;
 
@@ -36,6 +37,21 @@ export function Watchlist({
           </div>
         ))}
       </div>
+      <p style={{ marginTop: 10, fontSize: 12.5 }}>
+        <button
+          className="btn btn-ghost"
+          type="button"
+          onClick={() => {
+            // Irreversible, so it asks first. Required by both app stores and
+            // the right default regardless of them.
+            if (window.confirm('Delete your watchlist and stop all price alerts? This cannot be undone.')) {
+              onDeleteAll();
+            }
+          }}
+        >
+          Delete my data
+        </button>
+      </p>
     </section>
   );
 }

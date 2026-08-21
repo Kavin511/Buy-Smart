@@ -25,7 +25,9 @@
     "dev:web": "npm run dev -w @buy-smart/web",
     "dev:extension": "npm run dev -w @buy-smart/extension",
     "dev:mobile": "cd packages/mobile && npx expo start",
-    "e2e:mobile": "node e2e/mobile.spec.mjs"
+    "e2e:mobile": "node e2e/mobile.spec.mjs",
+    "e2e:web": "node e2e/web.spec.mjs",
+    "serve:web": "node e2e/serve-static.mjs packages/web/dist 4173"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

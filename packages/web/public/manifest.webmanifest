@@ -1,0 +1,16 @@
+{
+  "name": "Buy Smart — the same product, cheaper",
+  "short_name": "Buy Smart",
+  "description": "Paste any product link and see whether the same product is cheaper on another shop, ranked by what you actually pay.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#2f5bd7",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

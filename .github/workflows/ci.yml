@@ -122,3 +122,54 @@ jobs:
       # Metro resolves the shared workspace packages and the whole app compiles.
       - name: Bundle with Metro
         run: npm run bundle:check -w @buy-smart/mobile
+
+  e2e:
+    name: End-to-end (web and mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+          cache: npm
+      - run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the API
+        run: |
+          npm run start -w @buy-smart/api > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8787/health > /dev/null && break; sleep 1; done
+          curl -sf localhost:8787/health > /dev/null
+        env:
+          PORT: '8787'
+          LOG_LEVEL: error
+          # Both e2e origins must be allowed or every request is a CORS failure.
+          CORS_ORIGINS: 'http://localhost:4173,http://localhost:4174'
+
+      - name: Web — build with production headers and check
+        run: |
+          npm run build -w @buy-smart/web
+          npm run serve:web > /tmp/web.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf localhost:4173/ > /dev/null && break; sleep 1; done
+          npm run e2e:web
+        env:
+          VITE_API_URL: http://localhost:8787
+
+      - name: Mobile — run the React Native tree in a browser and check
+        run: |
+          npm run export:web -w @buy-smart/mobile
+          npx --yes http-server packages/mobile/dist-web -p 4174 --silent > /tmp/rnweb.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf localhost:4174/ > /dev/null && break; sleep 1; done
+          npm run e2e:mobile
+        env:
+          APP_VARIANT: development
+          EXPO_PUBLIC_API_URL: http://localhost:8787
+
+      - name: Logs
+        if: failure()
+        run: |
+          echo '--- api ---';   tail -50 /tmp/api.log   || true
+          echo '--- web ---';   tail -20 /tmp/web.log   || true
+          echo '--- rnweb ---'; tail -20 /tmp/rnweb.log || true

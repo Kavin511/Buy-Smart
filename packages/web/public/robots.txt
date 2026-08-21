@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# Comparison results are generated per request and carry affiliate redirects.
+# There is nothing durable for a crawler to index behind them.
+Disallow: /r/
+Disallow: /v1/
+
+Sitemap: /sitemap.xml

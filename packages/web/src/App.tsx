@@ -17,7 +17,7 @@ const EXAMPLES: Array<[string, string]> = [
 export function App(): ReactNode {
   const [url, setUrl] = useState('');
   const { state, compare } = useCompare();
-  const { alerts, error: alertError, add, remove } = useAlerts();
+  const { alerts, error: alertError, add, remove, removeAll } = useAlerts();
   const [mode, setMode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -99,7 +99,12 @@ export function App(): ReactNode {
       ) : null}
 
       {alertError ? <Notice kind="warn" title={alertError} /> : null}
-      <Watchlist alerts={alerts} onRemove={(id) => void remove(id)} onOpen={run} />
+      <Watchlist
+        alerts={alerts}
+        onRemove={(id) => void remove(id)}
+        onOpen={run}
+        onDeleteAll={() => void removeAll()}
+      />
 
       {state.status === 'ready' ? (
         <footer className="footer">

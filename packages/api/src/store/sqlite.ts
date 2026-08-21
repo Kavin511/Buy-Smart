@@ -199,6 +199,12 @@ export class SqliteStore implements Store {
     this.db.prepare('DELETE FROM devices WHERE token = ?').run(token);
   }
 
+  deleteUserData(userId: string): { alerts: number; devices: number } {
+    const alerts = Number(this.db.prepare('DELETE FROM alerts WHERE user_id = ?').run(userId).changes);
+    const devices = Number(this.db.prepare('DELETE FROM devices WHERE user_id = ?').run(userId).changes);
+    return { alerts, devices };
+  }
+
   recordClick(click: ClickRecord): void {
     this.db
       .prepare(`INSERT OR REPLACE INTO clicks

@@ -81,6 +81,18 @@ export class MemoryStore implements Store {
     this.devices.delete(token);
   }
 
+  deleteUserData(userId: string): { alerts: number; devices: number } {
+    let alerts = 0;
+    for (const [id, alert] of this.alerts) {
+      if (alert.userId === userId) { this.alerts.delete(id); alerts += 1; }
+    }
+    let devices = 0;
+    for (const [token, device] of this.devices) {
+      if (device.userId === userId) { this.devices.delete(token); devices += 1; }
+    }
+    return { alerts, devices };
+  }
+
   recordClick(click: ClickRecord): void {
     this.clicks.set(click.clickId, click);
   }

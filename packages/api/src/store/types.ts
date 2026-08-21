@@ -62,6 +62,15 @@ export interface Store {
   /** Drop a token the push service told us is permanently invalid. */
   removeDevice(token: string): void;
 
+  /**
+   * Erase everything tied to one install id.
+   *
+   * Required by both app stores: a user must be able to delete their data
+   * without an account to log into. Price observations are not touched — they
+   * are facts about products, not about people, and are not keyed to anyone.
+   */
+  deleteUserData(userId: string): { alerts: number; devices: number };
+
   recordClick(click: ClickRecord): void;
   resolveClick(clickId: string): ClickRecord | null;
 
