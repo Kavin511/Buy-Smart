@@ -1,12 +1,13 @@
 import type { Money, PricePoint, ProductRef } from '@buy-smart/core';
 import { refKey as toRefKey } from '@buy-smart/core';
-import type { ClickRecord, PriceAlert, Store } from './types.ts';
+import type { ClickRecord, DeviceToken, PriceAlert, Store } from './types.ts';
 
 /** In-memory store. Used by tests and by a credential-free `npm run dev`. */
 export class MemoryStore implements Store {
   private readonly prices = new Map<string, PricePoint[]>();
   private readonly alerts = new Map<string, PriceAlert>();
   private readonly clicks = new Map<string, ClickRecord>();
+  private readonly devices = new Map<string, DeviceToken>();
   /** Cap per product so a long-running dev server cannot grow without bound. */
   private readonly maxPointsPerProduct = 500;
 
@@ -68,6 +69,18 @@ export class MemoryStore implements Store {
     if (alert) this.alerts.set(id, { ...alert, lastNotifiedAt: at, lastSeenPrice: price });
   }
 
+  registerDevice(device: DeviceToken): void {
+    this.devices.set(device.token, device);
+  }
+
+  devicesFor(userId: string): DeviceToken[] {
+    return [...this.devices.values()].filter((d) => d.userId === userId);
+  }
+
+  removeDevice(token: string): void {
+    this.devices.delete(token);
+  }
+
   recordClick(click: ClickRecord): void {
     this.clicks.set(click.clickId, click);
   }
@@ -80,5 +93,6 @@ export class MemoryStore implements Store {
     this.prices.clear();
     this.alerts.clear();
     this.clicks.clear();
+    this.devices.clear();
   }
 }

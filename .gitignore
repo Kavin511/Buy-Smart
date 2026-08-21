@@ -12,3 +12,5 @@ data/*.db-*
 packages/extension/dist-*/
 *.zip
 .expo-export-check/
+dist-web/
+packages/mobile/dist-web/

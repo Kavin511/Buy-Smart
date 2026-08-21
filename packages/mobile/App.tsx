@@ -3,6 +3,8 @@ import { Pressable, SafeAreaView, StatusBar, StyleSheet, Text, View } from 'reac
 import * as Linking from 'expo-linking';
 import { extractUrlFromText, isSupportedUrl } from '@buy-smart/core';
 import { useTheme } from './src/theme.ts';
+import { ErrorBoundary } from './src/components/ErrorBoundary.tsx';
+import { onNotificationOpened } from './src/notifications.ts';
 import { CompareScreen } from './src/screens/CompareScreen.tsx';
 import { WatchlistScreen } from './src/screens/WatchlistScreen.tsx';
 
@@ -29,6 +31,14 @@ function productUrlFromLink(link: string): string | null {
 }
 
 export default function App(): React.ReactElement {
+  return (
+    <ErrorBoundary>
+      <Shell />
+    </ErrorBoundary>
+  );
+}
+
+function Shell(): React.ReactElement {
   const t = useTheme();
   const [tab, setTab] = useState<Tab>('compare');
   const [pendingUrl, setPendingUrl] = useState<string | null>(null);
@@ -45,7 +55,16 @@ export default function App(): React.ReactElement {
       const url = productUrlFromLink(link);
       if (url) { setPendingUrl(url); setTab('compare'); }
     });
-    return () => subscription.remove();
+
+    // Tapping a price-drop notification opens straight to that product.
+    const unsubscribeNotifications = onNotificationOpened((url) => {
+      if (isSupportedUrl(url)) { setPendingUrl(url); setTab('compare'); }
+    });
+
+    return () => {
+      subscription.remove();
+      unsubscribeNotifications();
+    };
   }, []);
 
   return (

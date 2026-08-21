@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { CurrencyCode, Money, PricePoint, ProductRef } from '@buy-smart/core';
 import { money, refKey as toRefKey } from '@buy-smart/core';
-import type { ClickRecord, PriceAlert, Store } from './types.ts';
+import type { ClickRecord, DevicePlatform, DeviceToken, PriceAlert, Store } from './types.ts';
 
 /**
  * SQLite-backed store using Node's built-in `node:sqlite`.
@@ -66,6 +66,15 @@ export class SqliteStore implements Store {
         surface        TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_clicks_created ON clicks (created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS devices (
+        token         TEXT PRIMARY KEY,
+        user_id       TEXT    NOT NULL,
+        platform      TEXT    NOT NULL,
+        registered_at INTEGER NOT NULL,
+        last_seen_at  INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_devices_user ON devices (user_id);
     `);
   }
 
@@ -157,6 +166,37 @@ export class SqliteStore implements Store {
     this.db
       .prepare('UPDATE alerts SET last_notified_at = ?, last_seen_minor = ? WHERE id = ?')
       .run(at, price.minor, id);
+  }
+
+  registerDevice(device: DeviceToken): void {
+    // Keep the original registration date but refresh last_seen_at, so a stale
+    // token can be aged out later without losing when it first appeared.
+    this.db
+      .prepare(`INSERT INTO devices (token, user_id, platform, registered_at, last_seen_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id,
+                                                platform = excluded.platform,
+                                                last_seen_at = excluded.last_seen_at`)
+      .run(device.token, device.userId, device.platform, device.registeredAt, device.lastSeenAt);
+  }
+
+  devicesFor(userId: string): DeviceToken[] {
+    const rows = this.db
+      .prepare('SELECT * FROM devices WHERE user_id = ? ORDER BY last_seen_at DESC')
+      .all(userId) as unknown as Array<{
+        token: string; user_id: string; platform: string; registered_at: number; last_seen_at: number;
+      }>;
+    return rows.map((row) => ({
+      token: row.token,
+      userId: row.user_id,
+      platform: row.platform as DevicePlatform,
+      registeredAt: row.registered_at,
+      lastSeenAt: row.last_seen_at,
+    }));
+  }
+
+  removeDevice(token: string): void {
+    this.db.prepare('DELETE FROM devices WHERE token = ?').run(token);
   }
 
   recordClick(click: ClickRecord): void {

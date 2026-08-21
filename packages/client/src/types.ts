@@ -115,6 +115,14 @@ export interface ResolveDto {
   readonly refKey: string;
 }
 
+export type DevicePlatform = 'ios' | 'android' | 'web';
+
+export interface DeviceRegistrationDto {
+  readonly registered: boolean;
+  /** False when the server has no push credentials configured. */
+  readonly deliveryEnabled: boolean;
+}
+
 export type ApiErrorCode =
   | 'bad_request'
   | 'invalid_url'

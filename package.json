@@ -24,10 +24,12 @@
     "dev:api": "npm run dev -w @buy-smart/api",
     "dev:web": "npm run dev -w @buy-smart/web",
     "dev:extension": "npm run dev -w @buy-smart/extension",
-    "dev:mobile": "cd packages/mobile && npx expo start"
+    "dev:mobile": "cd packages/mobile && npx expo start",
+    "e2e:mobile": "node e2e/mobile.spec.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
+    "playwright": "^1.62.1",
     "typescript": "^5.7.2"
   }
 }

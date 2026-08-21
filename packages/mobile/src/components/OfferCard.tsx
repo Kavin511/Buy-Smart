@@ -30,6 +30,11 @@ export function OfferCard({ match, isBest }: { match: MatchDto; isBest: boolean 
         <View style={[styles.badge, { backgroundColor: badgeColors.bg }]}>
           <Text style={[styles.badgeText, { color: badgeColors.fg }]}>{badge.label}</Text>
         </View>
+        {isBest ? (
+          <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
+            <Text style={[styles.badgeText, { color: t.accent }]}>Best value</Text>
+          </View>
+        ) : null}
         {outOfStock ? (
           <View style={[styles.badge, { backgroundColor: t.badSoft }]}>
             <Text style={[styles.badgeText, { color: t.bad }]}>Out of stock</Text>

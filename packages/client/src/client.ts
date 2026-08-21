@@ -1,6 +1,7 @@
 import { ApiError } from './errors.ts';
 import type {
-  AlertDto, ApiErrorBody, ComparisonDto, HistoryDto, MarketplaceDto, OfferDto, ResolveDto,
+  AlertDto, ApiErrorBody, ComparisonDto, DevicePlatform, DeviceRegistrationDto,
+  HistoryDto, MarketplaceDto, OfferDto, ResolveDto,
 } from './types.ts';
 
 export interface ClientOptions {
@@ -133,7 +134,17 @@ export class BuySmartClient {
     return this.request(`/v1/alerts/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
-  health(): Promise<{ status: string; providerMode: string }> {
+  /**
+   * Register this install's push token so price-drop alerts can reach it.
+   *
+   * The response reports whether the server can actually deliver, so a client
+   * never promises a notification the backend has no credentials to send.
+   */
+  registerDevice(token: string, platform: DevicePlatform): Promise<DeviceRegistrationDto> {
+    return this.request('/v1/devices', { method: 'POST', body: { token, platform } });
+  }
+
+  health(): Promise<{ status: string; providerMode: string; pushEnabled?: boolean }> {
     return this.request('/health');
   }
 }

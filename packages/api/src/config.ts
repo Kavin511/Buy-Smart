@@ -12,6 +12,8 @@ export interface Config {
   readonly cacheTtlMs: number;
   readonly rateLimit: { readonly windowMs: number; readonly max: number };
   readonly compareTimeoutMs: number;
+  /** Expo access token for push delivery. Absent means alerts are not delivered. */
+  readonly expoAccessToken: string | undefined;
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error';
 }
 
@@ -56,6 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       max: intFromEnv(env, 'RATE_LIMIT_MAX', 60),
     },
     compareTimeoutMs: intFromEnv(env, 'COMPARE_TIMEOUT_MS', 12_000),
+    expoAccessToken: env['EXPO_ACCESS_TOKEN'] || undefined,
     logLevel: (env['LOG_LEVEL'] ?? 'info') as Config['logLevel'],
   };
 }

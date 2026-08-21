@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { ApiError, friendlyMessage, type ComparisonDto } from '@buy-smart/client';
 import { extractUrlFromText, isSupportedUrl } from '@buy-smart/core';
 import { getClient } from '../api.ts';
+import { pushStatusMessage, registerForPush } from '../notifications.ts';
 import { useTheme } from '../theme.ts';
 import { SourceHeader } from '../components/SourceHeader.tsx';
 import { SavingsBanner } from '../components/SavingsBanner.tsx';
@@ -21,9 +22,11 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
   const t = useTheme();
   const [url, setUrl] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
-  const [clipboardHint, setClipboardHint] = useState<string | null>(null);
+  const [clipboardHasLink, setClipboardHasLink] = useState(false);
+  const [clipboardError, setClipboardError] = useState<string | null>(null);
   const [target, setTarget] = useState('');
-  const [watched, setWatched] = useState(false);
+  const [watchState, setWatchState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [watchMessage, setWatchMessage] = useState<string | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
   const run = useCallback(async (value: string) => {
@@ -36,8 +39,10 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
     inFlight.current = controller;
 
     setUrl(trimmed);
-    setClipboardHint(null);
-    setWatched(false);
+    setClipboardHasLink(false);
+    setClipboardError(null);
+    setWatchState('idle');
+    setWatchMessage(null);
     setState({ kind: 'loading' });
     try {
       const client = await getClient();
@@ -61,35 +66,81 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
   }, [pendingUrl, run]);
 
   /**
-   * Offer whatever product link is on the clipboard.
+   * Offer to use a link from the clipboard — without reading it.
    *
-   * This is the fastest path on a phone by a wide margin: the shopper is
-   * already in a shopping app, copies the link, switches over, and the work is
-   * done. Only ever a suggestion — nothing is compared until they tap.
+   * `getStringAsync` was the original implementation and it was a mistake:
+   * reading clipboard *content* on mount fires the iOS "pasted from Safari"
+   * banner on every single launch, which is the behaviour that got several
+   * large apps publicly named in 2020. It reads as surveillance.
+   *
+   * `hasUrlAsync` (iOS) and `hasStringAsync` (elsewhere) report only whether
+   * something is there, with no banner and no content disclosed. The content is
+   * read once, inside `pasteFromClipboard`, when the user actually taps — so
+   * every read is a deliberate act.
    */
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
-        const text = await Clipboard.getStringAsync();
-        const found = extractUrlFromText(text) ?? text.trim();
-        if (found && isSupportedUrl(found) && found !== url) setClipboardHint(found);
+        const present = Platform.OS === 'ios'
+          ? await Clipboard.hasUrlAsync()
+          : await Clipboard.hasStringAsync();
+        if (!cancelled) setClipboardHasLink(present);
       } catch {
-        // Clipboard access can be denied; the manual field still works.
+        // Clipboard inspection can be unavailable; the manual field still works.
+        if (!cancelled) setClipboardHasLink(false);
       }
     })();
-  }, [url]);
+    return () => { cancelled = true; };
+  }, [state.kind]);
 
-  const watch = async (): Promise<void> => {
+  const pasteFromClipboard = useCallback(async () => {
+    setClipboardError(null);
+    try {
+      const text = await Clipboard.getStringAsync();
+      // iOS 16+ returns null/empty when the user declines the paste prompt, and
+      // gives no way to tell that apart from an empty clipboard.
+      if (!text) {
+        setClipboardError('Nothing to paste, or paste access was declined.');
+        return;
+      }
+      const found = extractUrlFromText(text) ?? text.trim();
+      if (!isSupportedUrl(found)) {
+        setClipboardError("That doesn't look like a link from a shop we cover.");
+        return;
+      }
+      await run(found);
+    } catch {
+      setClipboardError('Could not read the clipboard.');
+    }
+  }, [run]);
+
+  /**
+   * Save a price alert, then register for delivery.
+   *
+   * Permission is requested here rather than at launch: asking in response to
+   * "tell me when this drops" is a request the user has context for, and the
+   * resulting message states plainly what will happen — including when nothing
+   * will, so the button never promises a notification that cannot arrive.
+   */
+  const watch = useCallback(async (): Promise<void> => {
     const value = Number(target);
     if (!Number.isFinite(value) || value <= 0 || state.kind !== 'ready') return;
+
+    setWatchState('saving');
     try {
       const client = await getClient();
       await client.createAlert(state.comparison.source.url, value);
-      setWatched(true);
     } catch {
-      setWatched(false);
+      setWatchState('idle');
+      setWatchMessage('Could not save that alert. Please try again.');
+      return;
     }
-  };
+
+    setWatchState('saved');
+    const status = await registerForPush();
+    setWatchMessage(pushStatusMessage(status));
+  }, [state, target]);
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -120,14 +171,21 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
         </Text>
       </Pressable>
 
-      {clipboardHint ? (
+      {clipboardHasLink && state.kind !== 'ready' ? (
         <Pressable
-          onPress={() => void run(clipboardHint)}
+          accessibilityRole="button"
+          onPress={() => void pasteFromClipboard()}
           style={[styles.hint, { backgroundColor: t.accentSoft, borderColor: t.border }]}
         >
-          <Text style={[styles.hintTitle, { color: t.accent }]}>Compare the link you copied?</Text>
-          <Text style={[styles.hintUrl, { color: t.muted }]} numberOfLines={1}>{clipboardHint}</Text>
+          <Text style={[styles.hintTitle, { color: t.accent }]}>Paste the link you copied</Text>
+          <Text style={[styles.hintUrl, { color: t.muted }]}>
+            We only read your clipboard when you tap this.
+          </Text>
         </Pressable>
+      ) : null}
+
+      {clipboardError ? (
+        <Text style={[styles.inlineError, { color: t.bad }]}>{clipboardError}</Text>
       ) : null}
 
       {state.kind === 'loading' ? (
@@ -141,7 +199,7 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
         </View>
       ) : null}
 
-      {state.kind === 'idle' && !clipboardHint ? (
+      {state.kind === 'idle' && !clipboardHasLink ? (
         <View style={styles.centre}>
           <Text style={[styles.emptyTitle, { color: t.text }]}>Share a product link</Text>
           <Text style={[styles.emptyBody, { color: t.muted }]}>
@@ -211,13 +269,24 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
             <TextInput
               style={[styles.watchInput, { borderColor: t.border, color: t.text }]}
               value={target}
-              onChangeText={(value) => { setTarget(value); setWatched(false); }}
+              onChangeText={(value) => { setTarget(value); setWatchState('idle'); setWatchMessage(null); }}
               keyboardType="number-pad"
             />
-            <Pressable onPress={() => void watch()} style={[styles.chip, { borderColor: t.border }]}>
-              <Text style={[styles.chipText, { color: t.accent }]}>{watched ? 'Watching' : 'Watch'}</Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={watchState === 'saving'}
+              onPress={() => void watch()}
+              style={[styles.chip, { borderColor: t.border }]}
+            >
+              <Text style={[styles.chipText, { color: t.accent }]}>
+                {watchState === 'saving' ? 'Saving…' : watchState === 'saved' ? 'Watching' : 'Watch'}
+              </Text>
             </Pressable>
           </View>
+
+          {watchMessage ? (
+            <Text style={[styles.watchMessage, { color: t.muted }]}>{watchMessage}</Text>
+          ) : null}
 
           <Text style={[styles.disclosure, { color: t.faint }]}>{state.comparison.disclosure}</Text>
         </>
@@ -247,5 +316,7 @@ const styles = StyleSheet.create({
   watchInput: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 15, paddingVertical: 8 },
   chipText: { fontSize: 13, fontWeight: '700' },
+  watchMessage: { fontSize: 12.5, marginTop: 8, lineHeight: 18 },
+  inlineError: { fontSize: 12.5, marginTop: 10 },
   disclosure: { fontSize: 11, marginTop: 20, lineHeight: 16 },
 });

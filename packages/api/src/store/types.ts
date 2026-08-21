@@ -14,6 +14,17 @@ export interface PriceAlert {
   readonly lastSeenPrice?: Money;
 }
 
+export type DevicePlatform = 'ios' | 'android' | 'web';
+
+export interface DeviceToken {
+  /** Expo push token. Opaque, revocable, and useless without our credentials. */
+  readonly token: string;
+  readonly userId: string;
+  readonly platform: DevicePlatform;
+  readonly registeredAt: number;
+  readonly lastSeenAt: number;
+}
+
 export interface ClickRecord {
   readonly clickId: string;
   readonly refKey: string;
@@ -44,6 +55,12 @@ export interface Store {
   /** Every distinct product under watch, for the refresh sweep. */
   watchedRefs(): ProductRef[];
   markAlertNotified(id: string, at: number, price: Money): void;
+
+  /** Upsert by token: reinstalling issues a new token, re-opening reuses one. */
+  registerDevice(device: DeviceToken): void;
+  devicesFor(userId: string): DeviceToken[];
+  /** Drop a token the push service told us is permanently invalid. */
+  removeDevice(token: string): void;
 
   recordClick(click: ClickRecord): void;
   resolveClick(clickId: string): ClickRecord | null;

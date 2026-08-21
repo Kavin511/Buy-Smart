@@ -59,6 +59,7 @@ export function buildRouter(deps: RouteDeps): Router {
     body: {
       status: 'ok',
       providerMode: service.providerMode,
+      pushEnabled: service.pushEnabled,
       pageReads: config.allowPageReads,
       marketplaces: allMarketplaces().length,
       uptimeSeconds: Math.round(process.uptime()),
@@ -188,6 +189,29 @@ export function buildRouter(deps: RouteDeps): Router {
     return service.deleteAlert(alertId, user)
       ? { status: 204 }
       : { status: 404, body: { error: { code: 'not_found', message: 'No such alert.' } } };
+  });
+
+  /**
+   * Register a device for price-drop notifications.
+   *
+   * The response reports whether delivery is actually configured, so a client
+   * can avoid promising a notification the server cannot send.
+   */
+  router.post('/v1/devices', (ctx) => {
+    const user = userId(ctx);
+    if (!user) return badRequest('Provide an `x-user-id` header.');
+
+    const token = stringField(ctx.body, 'token');
+    if (!token) return badRequest('Provide a push `token`.');
+    if (token.length > 512) return badRequest('Push token is implausibly long.');
+
+    const platform = stringField(ctx.body, 'platform');
+    if (platform !== 'ios' && platform !== 'android' && platform !== 'web') {
+      return badRequest('`platform` must be ios, android or web.');
+    }
+
+    const { deliveryEnabled } = service.registerDevice(user, token, platform);
+    return { status: 201, body: { registered: true, deliveryEnabled } };
   });
 
   /**

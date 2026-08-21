@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Comparison, Offer, PriceStats, ProductRef } from '@buy-smart/core';
 import {
-  allMarketplaces, buildComparison, buildRegistry, getMarketplace, landedPrice,
+  allMarketplaces, buildComparison, buildRegistry, formatMoney, getMarketplace, landedPrice,
   parseProductUrl, priceStats, refKey as toRefKey, searchQueryForOffer, fromMajor,
 } from '@buy-smart/core';
 import type { AffiliateRegistry } from '@buy-smart/core';
@@ -9,7 +9,8 @@ import { createProviderRegistry, type ProviderContext, type ProviderRegistry } f
 import type { Config } from './config.ts';
 import type { Logger } from './log.ts';
 import { TtlCache } from './cache.ts';
-import type { ClickRecord, PriceAlert, Store } from './store/types.ts';
+import { createExpoPushSender, type PushSender } from './push.ts';
+import type { ClickRecord, DevicePlatform, DeviceToken, PriceAlert, Store } from './store/types.ts';
 
 export type ServiceFailure =
   | { readonly code: 'invalid_url'; readonly message: string }
@@ -32,6 +33,7 @@ export interface ServiceDeps {
   readonly fetch?: typeof globalThis.fetch;
   readonly now?: () => number;
   readonly registry?: ProviderRegistry;
+  readonly push?: PushSender;
 }
 
 const DAY_MS = 86_400_000;
@@ -45,6 +47,7 @@ export class ComparisonService {
   private readonly affiliates: AffiliateRegistry;
   private readonly comparisons: TtlCache<Comparison>;
   private readonly offers: TtlCache<Offer | null>;
+  private readonly push: PushSender;
 
   constructor(deps: ServiceDeps) {
     this.config = deps.config;
@@ -60,6 +63,12 @@ export class ComparisonService {
         ...(deps.fetch ? { fetch: deps.fetch } : {}),
       });
     this.affiliates = buildRegistry(this.config.credentials);
+    this.push =
+      deps.push ??
+      createExpoPushSender({
+        ...(this.config.expoAccessToken ? { accessToken: this.config.expoAccessToken } : {}),
+        logger: this.logger,
+      });
     this.comparisons = new TtlCache<Comparison>({ ttlMs: this.config.cacheTtlMs, clock: this.now });
     // Single offers are cached for a third as long: the extension badge asks for
     // them constantly, but a stale headline price is the one thing users notice.
@@ -68,6 +77,18 @@ export class ComparisonService {
 
   get providerMode(): string {
     return this.registry.mode;
+  }
+
+  /** Whether a price-drop alert can actually reach a device. Surfaced to clients. */
+  get pushEnabled(): boolean {
+    return this.push.enabled;
+  }
+
+  registerDevice(userId: string, token: string, platform: DevicePlatform): { deliveryEnabled: boolean } {
+    const now = this.now();
+    this.store.registerDevice({ token, userId, platform, registeredAt: now, lastSeenAt: now });
+    this.logger.info('device_registered', { platform, push: this.push.enabled });
+    return { deliveryEnabled: this.push.enabled };
   }
 
   private context(signal?: AbortSignal): ProviderContext {
@@ -261,11 +282,32 @@ export class ComparisonService {
     }
 
     const due = this.store.dueAlerts(this.now());
+    if (due.length === 0) return due;
+
+    this.logger.info('alerts_due', { count: due.length });
+
     for (const alert of due) {
       const latest = this.store.priceHistory(alert.refKey).at(-1);
-      if (latest) this.store.markAlertNotified(alert.id, this.now(), latest.price);
+      if (!latest) continue;
+
+      const devices = this.store.devicesFor(alert.userId);
+      const result = await this.push.send(devices, {
+        title: `Price drop: ${formatMoney(latest.price)}`,
+        body: `${alert.productTitle} is now ${formatMoney(latest.price)}, under your ${formatMoney(alert.targetPrice)} target.`,
+        url: alert.ref.url,
+      });
+
+      // A token the push service calls permanently dead is dropped, or we would
+      // retry it on every sweep forever.
+      for (const token of result.invalidTokens) this.store.removeDevice(token);
+
+      // Only mark notified once delivery was attempted, so a push outage does
+      // not silently consume the alert's one-per-day allowance.
+      if (result.sent > 0 || !this.push.enabled) {
+        this.store.markAlertNotified(alert.id, this.now(), latest.price);
+      }
     }
-    if (due.length > 0) this.logger.info('alerts_due', { count: due.length });
+
     return due;
   }
 
