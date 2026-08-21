@@ -4,6 +4,7 @@ import { containmentSimilarity, trigramSimilarity, weightedTokenSimilarity } fro
 import { buildFingerprint, type Fingerprint } from './fingerprint.ts';
 
 export { buildFingerprint } from './fingerprint.ts';
+export { searchQueryForOffer, isPlausibleCandidate } from './query.ts';
 export type { Fingerprint } from './fingerprint.ts';
 
 export interface MatchOptions {

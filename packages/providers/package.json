@@ -1,0 +1,13 @@
+{
+  "name": "@buy-smart/providers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Marketplace adapters: official affiliate APIs, structured-data extraction, and local fixtures.",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@buy-smart/core": "*" },
+  "scripts": {
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
