@@ -1,42 +1,24 @@
-import type { Comparison, MatchResult, Money, Offer, PriceStats, RankedMatch } from '@buy-smart/core';
+import type { Comparison, Money, Offer, PriceStats, RankedMatch } from '@buy-smart/core';
 import { AFFILIATE_DISCLOSURE, formatMoney, priceVerdict, refKey } from '@buy-smart/core';
+import type {
+  AlertDto, ComparisonDto, MatchDto, MoneyDto, OfferDto, PriceStatsDto,
+} from '@buy-smart/client';
 import type { PriceAlert } from './store/types.ts';
 
 /**
- * Wire format.
+ * Mappers from domain objects to the wire contract.
  *
- * Money always ships as minor units *plus* a pre-formatted display string. The
- * web app, the extension and the React Native app would otherwise each need
- * their own copy of Indian digit-grouping and currency-symbol rules, and they
- * would drift.
+ * The DTO shapes themselves live in @buy-smart/client, which the web app, the
+ * extension and the mobile app all consume. Declaring them there and importing
+ * them here means the compiler fails the build if the server stops satisfying
+ * the contract its clients are typed against.
  */
-export interface MoneyDto {
-  readonly minor: number;
-  readonly currency: string;
-  readonly display: string;
-}
+export type {
+  AlertDto, ComparisonDto, MatchDto, MoneyDto, OfferDto, PriceStatsDto,
+} from '@buy-smart/client';
 
 export function moneyDto(m: Money): MoneyDto {
   return { minor: m.minor, currency: m.currency, display: formatMoney(m) };
-}
-
-export interface OfferDto {
-  readonly marketplace: string;
-  readonly marketplaceName: string;
-  readonly productId: string;
-  readonly url: string;
-  readonly title: string;
-  readonly brand?: string;
-  readonly imageUrl?: string;
-  readonly price: MoneyDto;
-  readonly listPrice?: MoneyDto;
-  readonly discountPercent?: number;
-  readonly inStock: boolean;
-  readonly deliveryFee?: MoneyDto;
-  readonly rating?: number;
-  readonly ratingCount?: number;
-  readonly seller?: string;
-  readonly fetchedAt: number;
 }
 
 export function offerDto(offer: Offer, marketplaceName: string): OfferDto {
@@ -64,31 +46,6 @@ export function offerDto(offer: Offer, marketplaceName: string): OfferDto {
   };
 }
 
-export interface MatchDto {
-  readonly offer: OfferDto;
-  readonly verdict: MatchResult['verdict'];
-  readonly confidence: number;
-  /** Why we believe this is the same product. Shown in the UI, not just logged. */
-  readonly reasons: readonly string[];
-  readonly landedPrice: MoneyDto;
-  readonly cheaper: boolean;
-  readonly delta: MoneyDto;
-  /** Our tracked redirect. Never the bare affiliate URL. */
-  readonly buyUrl: string;
-  readonly monetised: boolean;
-}
-
-export interface PriceStatsDto {
-  readonly current: MoneyDto;
-  readonly min: MoneyDto;
-  readonly max: MoneyDto;
-  readonly average: MoneyDto;
-  readonly isAllTimeLow: boolean;
-  readonly windowDays: number;
-  readonly sampleCount: number;
-  readonly verdict: { readonly label: string; readonly tone: 'good' | 'neutral' | 'bad' };
-}
-
 export function priceStatsDto(stats: PriceStats): PriceStatsDto {
   return {
     current: moneyDto(stats.current),
@@ -100,21 +57,6 @@ export function priceStatsDto(stats: PriceStats): PriceStatsDto {
     sampleCount: stats.sampleCount,
     verdict: priceVerdict(stats),
   };
-}
-
-export interface ComparisonDto {
-  readonly source: OfferDto;
-  readonly matches: readonly MatchDto[];
-  readonly best?: MatchDto;
-  readonly savings: MoneyDto;
-  readonly savingsPercent: number;
-  readonly priceHistory?: PriceStatsDto;
-  readonly generatedAt: number;
-  /** Marketplaces we could not reach. The UI says so rather than implying completeness. */
-  readonly incompleteMarketplaces: readonly string[];
-  readonly dataSource: string;
-  readonly disclosure: string;
-  readonly cached: boolean;
 }
 
 export interface BuildComparisonDtoInput {
@@ -156,18 +98,6 @@ export function comparisonDto(input: BuildComparisonDtoInput): ComparisonDto {
     disclosure: AFFILIATE_DISCLOSURE,
     cached: input.cached,
   };
-}
-
-export interface AlertDto {
-  readonly id: string;
-  readonly refKey: string;
-  readonly marketplace: string;
-  readonly productTitle: string;
-  readonly url: string;
-  readonly targetPrice: MoneyDto;
-  readonly createdAt: number;
-  readonly lastNotifiedAt?: number;
-  readonly lastSeenPrice?: MoneyDto;
 }
 
 export function alertDto(alert: PriceAlert): AlertDto {

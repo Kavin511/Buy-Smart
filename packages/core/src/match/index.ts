@@ -182,7 +182,12 @@ export function matchFingerprints(
     attrTotal += weight;
     if (agrees) {
       attrAgree += weight;
-      if (policy === 'hard') reasons.push(`Same ${name.replace(/_/g, ' ')} (${describe(a)})`);
+      // The model signal above already says "Model number matches"; repeating
+      // it as "Same model" is the same fact twice in the user-visible reasons.
+      const alreadyReported = name === 'model' && sharedModels.length > 0;
+      if (policy === 'hard' && !alreadyReported) {
+        reasons.push(`Same ${name.replace(/_/g, ' ')} (${describe(a)})`);
+      }
     } else if (policy === 'hard') {
       vetoes.push({
         verdict: 'different',

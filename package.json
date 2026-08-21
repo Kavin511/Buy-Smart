@@ -11,6 +11,7 @@
   "workspaces": [
     "packages/core",
     "packages/providers",
+    "packages/client",
     "packages/api",
     "packages/web",
     "packages/extension"

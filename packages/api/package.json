@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Comparison API: resolve a product URL, fan out across marketplaces, rank by landed price.",
-  "dependencies": { "@buy-smart/core": "*", "@buy-smart/providers": "*" },
+  "dependencies": {
+    "@buy-smart/core": "*",
+    "@buy-smart/providers": "*",
+    "@buy-smart/client": "*"
+  },
   "scripts": {
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
