@@ -49,6 +49,19 @@ describe('buildComparison', () => {
     assert.equal(result.savings.minor, 0, 'a different colour must not be sold as a saving');
   });
 
+  test('same-product matches are listed above variants, whatever the price', () => {
+    const candidates: Offer[] = [
+      offer({ marketplace: 'croma', id: 'C9', brand: 'Apple', category: 'mobiles', title: 'Apple iPhone 15 128GB Black', priceMajor: 64999 }),
+      offer({ marketplace: 'flipkart', id: 'F1', brand: 'Apple', category: 'mobiles', title: 'APPLE iPhone 15 (Blue, 128 GB)', priceMajor: 69999 }),
+    ];
+    const result = buildComparison(source, candidates, opts);
+    // The Black one is ₹5,000 cheaper, but it is not the product asked for, so
+    // it must not head the list where it reads as the recommendation.
+    assert.equal(result.matches[0]?.verdict, 'exact');
+    assert.equal(result.matches[0]?.offer.ref.marketplace, 'flipkart');
+    assert.equal(result.matches[1]?.verdict, 'variant');
+  });
+
   test('out-of-stock offers sink below buyable ones and cannot be "best"', () => {
     const candidates: Offer[] = [
       offer({ marketplace: 'croma', id: 'C1', brand: 'Apple', category: 'mobiles', title: 'Apple iPhone 15 128GB Blue', priceMajor: 60999, inStock: false }),

@@ -65,8 +65,15 @@ export function buildComparison(
     }
   }
 
+  // Ordering matters as much as the numbers. Sorting the whole list purely by
+  // price puts a cheaper other-colour listing at the top, where it reads as the
+  // answer — so same-product matches form the primary group and variants follow
+  // as a clearly separate, secondary group. Within each group: buyable first,
+  // then cheapest landed price.
+  const group = (m: RankedMatch): number => (m.verdict === 'variant' ? 1 : 0);
   const matches = [...byProduct.values()].sort((a, b) => {
-    // Out-of-stock offers sink: an unbuyable price is not a deal.
+    const groupDelta = group(a) - group(b);
+    if (groupDelta !== 0) return groupDelta;
     const stockDelta = Number(b.offer.availability.inStock) - Number(a.offer.availability.inStock);
     if (stockDelta !== 0) return stockDelta;
     return a.landedPrice.minor - b.landedPrice.minor || b.confidence - a.confidence;

@@ -1,0 +1,52 @@
+import type { Money, PricePoint, ProductRef } from '@buy-smart/core';
+
+export interface PriceAlert {
+  readonly id: string;
+  /** Opaque client-generated id. No accounts needed to watch a price. */
+  readonly userId: string;
+  readonly ref: ProductRef;
+  readonly refKey: string;
+  readonly productTitle: string;
+  /** Notify when the landed price drops to or below this. */
+  readonly targetPrice: Money;
+  readonly createdAt: number;
+  readonly lastNotifiedAt?: number;
+  readonly lastSeenPrice?: Money;
+}
+
+export interface ClickRecord {
+  readonly clickId: string;
+  readonly refKey: string;
+  readonly targetUrl: string;
+  readonly network: string;
+  readonly createdAt: number;
+  readonly sourceRefKey?: string;
+  /** Which surface the click came from, for attribution reporting. */
+  readonly surface?: string;
+}
+
+/**
+ * Persistence boundary.
+ *
+ * Kept narrow and synchronous-friendly so the in-memory implementation is a
+ * real implementation rather than a stub: it is what tests and a fresh
+ * `npm run dev` use, so it has to behave identically to the SQLite one.
+ */
+export interface Store {
+  recordPrice(ref: ProductRef, point: PricePoint): void;
+  priceHistory(refKey: string, sinceMs?: number): PricePoint[];
+
+  createAlert(alert: PriceAlert): PriceAlert;
+  listAlerts(userId: string): PriceAlert[];
+  deleteAlert(id: string, userId: string): boolean;
+  /** Alerts whose target is at or above the latest observed price. */
+  dueAlerts(now: number): PriceAlert[];
+  /** Every distinct product under watch, for the refresh sweep. */
+  watchedRefs(): ProductRef[];
+  markAlertNotified(id: string, at: number, price: Money): void;
+
+  recordClick(click: ClickRecord): void;
+  resolveClick(clickId: string): ClickRecord | null;
+
+  close(): void;
+}

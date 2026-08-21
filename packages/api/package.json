@@ -1,0 +1,14 @@
+{
+  "name": "@buy-smart/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Comparison API: resolve a product URL, fan out across marketplaces, rank by landed price.",
+  "dependencies": { "@buy-smart/core": "*", "@buy-smart/providers": "*" },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
