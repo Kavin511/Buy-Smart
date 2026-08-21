@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.expo/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+coverage/
+data/*.db
+data/*.db-*
+packages/extension/dist-*/
+*.zip

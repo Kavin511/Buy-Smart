@@ -1,0 +1,31 @@
+{
+  "name": "buy-smart",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Share a product URL, get the same product cheaper across every marketplace. Web, mobile, and browser extension.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/providers",
+    "packages/api",
+    "packages/web",
+    "packages/extension"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "dev:api": "npm run dev -w @buy-smart/api",
+    "dev:web": "npm run dev -w @buy-smart/web",
+    "dev:extension": "npm run dev -w @buy-smart/extension",
+    "dev:mobile": "cd packages/mobile && npx expo start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "typescript": "^5.7.2"
+  }
+}
