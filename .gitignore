@@ -11,3 +11,4 @@ data/*.db
 data/*.db-*
 packages/extension/dist-*/
 *.zip
+.expo-export-check/

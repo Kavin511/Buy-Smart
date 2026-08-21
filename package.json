@@ -14,7 +14,8 @@
     "packages/client",
     "packages/api",
     "packages/web",
-    "packages/extension"
+    "packages/extension",
+    "packages/mobile"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",

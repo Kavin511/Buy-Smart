@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Buy Smart",
+    "slug": "buy-smart",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "buysmart",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": { "resizeMode": "contain", "backgroundColor": "#2f5bd7" },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.buysmart.app"
+    },
+    "android": {
+      "package": "com.buysmart.app",
+      "edgeToEdgeEnabled": true,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "buysmart.example", "pathPrefix": "/compare" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "extra": {
+      "apiUrl": "http://localhost:8787"
+    }
+  }
+}

@@ -14,5 +14,6 @@
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json"
-  }
+  },
+  "main": "src/index.ts"
 }

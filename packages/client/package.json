@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Wire contract and typed API client, shared by the web app, the browser extension and the mobile app.",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "node --test \"src/**/*.test.ts\"" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "main": "src/index.ts"
 }
