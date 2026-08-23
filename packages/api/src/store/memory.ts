@@ -101,6 +101,28 @@ export class MemoryStore implements Store {
     return this.clicks.get(clickId) ?? null;
   }
 
+  pruneOldData(
+    now: number,
+    options: { clickRetentionDays?: number; maxPointsPerProduct?: number } = {},
+  ): { clicks: number; pricePoints: number } {
+    const cutoff = now - (options.clickRetentionDays ?? 180) * 86_400_000;
+    let clicks = 0;
+    for (const [id, click] of this.clicks) {
+      if (click.createdAt < cutoff) { this.clicks.delete(id); clicks += 1; }
+    }
+
+    const cap = options.maxPointsPerProduct ?? this.maxPointsPerProduct;
+    let pricePoints = 0;
+    for (const [key, series] of this.prices) {
+      if (series.length > cap) {
+        pricePoints += series.length - cap;
+        // Keep the most recent: a trend needs the recent shape, not the origin.
+        this.prices.set(key, series.slice(-cap));
+      }
+    }
+    return { clicks, pricePoints };
+  }
+
   close(): void {
     this.prices.clear();
     this.alerts.clear();

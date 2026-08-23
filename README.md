@@ -184,6 +184,16 @@ Honest list, so nobody discovers these the hard way:
 - **Crash reporting.** `ErrorBoundary` takes an `onError` hook on both web and
   mobile; nothing is wired to it yet.
 
+## Production readiness
+
+Shipping and operating are different bars. A production process now refuses to
+start rather than serve demo prices to real shoppers, and both apps warn loudly
+when a server is on demo data. The remaining gaps — observability, the
+experimental `node:sqlite` dependency, single-instance state, and match-quality
+monitoring — are enumerated in
+[RELEASE.md](RELEASE.md#production-readiness). Read that before pointing real
+users at it.
+
 ## Releasing
 
 See [RELEASE.md](RELEASE.md) for what each surface needs, the Play Data Safety

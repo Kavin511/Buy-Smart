@@ -302,3 +302,27 @@ describe('POST /v1/devices', () => {
     assert.equal(res.status, 400);
   });
 });
+
+describe('production safety guard', () => {
+  test('a production process refuses to serve fixture prices', async () => {
+    const { assertServableInProduction, loadConfig: load } = await import('./config.ts');
+    const prodConfig = load({ NODE_ENV: 'production' } as NodeJS.ProcessEnv);
+    assert.throws(
+      () => assertServableInProduction(prodConfig, 'fixture'),
+      /Refusing to start/,
+      'shipping invented prices to real shoppers must be impossible by accident',
+    );
+  });
+
+  test('it allows fixture data when that is a deliberate choice', async () => {
+    const { assertServableInProduction, loadConfig: load } = await import('./config.ts');
+    const staging = load({ NODE_ENV: 'production', ALLOW_FIXTURE_DATA: 'true' } as NodeJS.ProcessEnv);
+    assertServableInProduction(staging, 'fixture');
+  });
+
+  test('it never blocks a live data source, or a non-production process', async () => {
+    const { assertServableInProduction, loadConfig: load } = await import('./config.ts');
+    assertServableInProduction(load({ NODE_ENV: 'production' } as NodeJS.ProcessEnv), 'live');
+    assertServableInProduction(load({} as NodeJS.ProcessEnv), 'fixture');
+  });
+});

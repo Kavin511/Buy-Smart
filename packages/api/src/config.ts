@@ -15,6 +15,10 @@ export interface Config {
   /** Expo access token for push delivery. Absent means alerts are not delivered. */
   readonly expoAccessToken: string | undefined;
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error';
+  /** True when this process believes it is serving real users. */
+  readonly isProduction: boolean;
+  /** Escape hatch for a staging box that deliberately runs on fixtures. */
+  readonly allowFixtureData: boolean;
 }
 
 const CREDENTIAL_KEYS = [
@@ -60,5 +64,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     compareTimeoutMs: intFromEnv(env, 'COMPARE_TIMEOUT_MS', 12_000),
     expoAccessToken: env['EXPO_ACCESS_TOKEN'] || undefined,
     logLevel: (env['LOG_LEVEL'] ?? 'info') as Config['logLevel'],
+    isProduction: env['NODE_ENV'] === 'production',
+    allowFixtureData: env['ALLOW_FIXTURE_DATA'] === 'true',
   };
+}
+
+/**
+ * Refuse to serve invented prices to real users.
+ *
+ * With no credentials and no page reads, the provider registry falls back to the
+ * local fixture catalog. That is exactly right in development and in CI, and
+ * actively harmful in production: shoppers would be making purchase decisions —
+ * spending real money — on prices this service made up, with nothing but a small
+ * badge to hint at it.
+ *
+ * So a production process refuses to start rather than lie. `ALLOW_FIXTURE_DATA`
+ * exists for a staging environment that genuinely wants the fixtures, and has to
+ * be set deliberately.
+ */
+export function assertServableInProduction(config: Config, providerMode: string): void {
+  if (!config.isProduction) return;
+  if (providerMode !== 'fixture') return;
+  if (config.allowFixtureData) return;
+
+  throw new Error(
+    'Refusing to start: NODE_ENV=production but no marketplace data source is configured, ' +
+      'so every price served would come from the local demo catalog. Configure an affiliate ' +
+      'API (AMAZON_PAAPI_*, FLIPKART_AFFILIATE_*) or set ALLOW_PAGE_READS=true. ' +
+      'To run a staging box on demo data on purpose, set ALLOW_FIXTURE_DATA=true.',
+  );
 }

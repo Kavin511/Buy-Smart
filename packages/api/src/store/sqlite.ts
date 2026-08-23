@@ -230,6 +230,34 @@ export class SqliteStore implements Store {
     };
   }
 
+  pruneOldData(
+    now: number,
+    options: { clickRetentionDays?: number; maxPointsPerProduct?: number } = {},
+  ): { clicks: number; pricePoints: number } {
+    const cutoff = now - (options.clickRetentionDays ?? 180) * 86_400_000;
+    const clicks = Number(
+      this.db.prepare('DELETE FROM clicks WHERE created_at < ?').run(cutoff).changes,
+    );
+
+    // Keep the newest N observations per product. `rowid` is not usable here
+    // because the primary key is (ref_key, observed_at), so rank by timestamp.
+    const cap = options.maxPointsPerProduct ?? 1000;
+    const pricePoints = Number(
+      this.db
+        .prepare(`DELETE FROM price_points WHERE (ref_key, observed_at) IN (
+                    SELECT ref_key, observed_at FROM (
+                      SELECT ref_key, observed_at,
+                             ROW_NUMBER() OVER (PARTITION BY ref_key ORDER BY observed_at DESC) AS rn
+                      FROM price_points
+                    ) WHERE rn > ?
+                  )`)
+        .run(cap).changes,
+    );
+
+    if (clicks > 0 || pricePoints > 0) this.db.exec('PRAGMA incremental_vacuum');
+    return { clicks, pricePoints };
+  }
+
   close(): void {
     this.db.close();
   }

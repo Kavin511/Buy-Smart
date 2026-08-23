@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { loadConfig, type Config } from './config.ts';
+import { assertServableInProduction, loadConfig, type Config } from './config.ts';
 import { createLogger, type Logger } from './log.ts';
 import { createHttpServer } from './http/server.ts';
 import { buildRouter } from './routes.ts';
@@ -49,6 +49,10 @@ export function createApp(options: CreateAppOptions = {}): App {
     ...(options.now ? { now: options.now } : {}),
   });
 
+  // Fail fast, before a listener exists, so a misconfigured deploy never takes
+  // traffic rather than serving fabricated prices for however long nobody looks.
+  assertServableInProduction(config, service.providerMode);
+
   const base = options.publicBaseUrl ?? process.env['PUBLIC_BASE_URL'] ?? `http://localhost:${config.port}`;
   const router = buildRouter({ service, config, logger, redirectBase: `${base.replace(/\/$/, '')}/r` });
   const server = createHttpServer({ config, logger, router });
@@ -70,10 +74,24 @@ export function createApp(options: CreateAppOptions = {}): App {
 
       // Price-alert sweep. Hourly is frequent enough to catch a real drop and
       // infrequent enough to stay well inside every marketplace's tolerance.
+      // The retention prune rides along: it is cheap, and giving it its own
+      // timer would be one more thing to forget when this moves to a worker.
+      let sweeps = 0;
       scheduler = setInterval(() => {
         void service.runAlertSweep().catch((error: unknown) => {
           logger.error('alert_sweep_failed', { error: String(error) });
         });
+
+        // Once a day, not hourly — pruning is not urgent and the delete is wide.
+        sweeps += 1;
+        if (sweeps % 24 === 0) {
+          try {
+            const pruned = store.pruneOldData(Date.now());
+            if (pruned.clicks > 0 || pruned.pricePoints > 0) logger.info('pruned', pruned);
+          } catch (error) {
+            logger.error('prune_failed', { error: String(error) });
+          }
+        }
       }, 60 * 60 * 1000);
       scheduler.unref();
 

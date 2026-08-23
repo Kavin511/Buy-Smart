@@ -17,6 +17,15 @@ export function ComparisonView({
 
   return (
     <>
+      {comparison.dataSource === 'fixture' ? (
+        <div className="section">
+          <Notice kind="warn" title="These are demo prices, not real offers">
+            This site is pointed at a server with no live marketplace data. The figures below are
+            sample data for demonstration — please don't make a purchase based on them.
+          </Notice>
+        </div>
+      ) : null}
+
       <SourceCard comparison={comparison} />
       <SavingsHero comparison={comparison} />
 

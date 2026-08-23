@@ -209,6 +209,16 @@ export function CompareScreen({ pendingUrl }: { pendingUrl: string | null }): Re
         </View>
       ) : null}
 
+      {state.kind === 'ready' && state.comparison.dataSource === 'fixture' ? (
+        <View style={[styles.notice, { backgroundColor: t.cautionSoft, borderColor: t.caution }]}>
+          <Text style={[styles.noticeTitle, { color: t.text }]}>Demo prices</Text>
+          <Text style={[styles.noticeBody, { color: t.muted }]}>
+            This app is pointed at a server with no live marketplace data, so these prices are
+            sample data — not real offers. Don't buy from them.
+          </Text>
+        </View>
+      ) : null}
+
       {state.kind === 'ready' ? (
         <>
           <SourceHeader comparison={state.comparison} />

@@ -241,3 +241,48 @@ describe('data deletion', () => {
     });
   }
 });
+
+describe('data retention', () => {
+  for (const [name, make] of implementations) {
+    test(`${name} drops clicks past the retention window and keeps recent ones`, () => {
+      const { store, cleanup } = make();
+      try {
+        const click = (id: string, at: number) => store.recordClick({
+          clickId: id, refKey: KEY, targetUrl: 'https://example.test', network: 'n', createdAt: at,
+        });
+        click('old', T0 - 200 * DAY);
+        click('recent', T0 - 10 * DAY);
+
+        const pruned = store.pruneOldData(T0, { clickRetentionDays: 180 });
+        assert.equal(pruned.clicks, 1);
+        assert.equal(store.resolveClick('old'), null);
+        assert.ok(store.resolveClick('recent'), 'a click inside the window must survive');
+      } finally { cleanup(); }
+    });
+
+    test(`${name} caps a price series at the newest N points`, () => {
+      const { store, cleanup } = make();
+      try {
+        // Alternating prices, so no two consecutive observations collapse.
+        for (let i = 0; i < 40; i += 1) {
+          store.recordPrice(REF, { at: T0 + i * 1000, price: fromMajor(1000 + (i % 2), 'INR'), inStock: true });
+        }
+        assert.equal(store.priceHistory(KEY).length, 40);
+
+        const pruned = store.pruneOldData(T0, { maxPointsPerProduct: 10 });
+        assert.equal(pruned.pricePoints, 30);
+        const kept = store.priceHistory(KEY);
+        assert.equal(kept.length, 10);
+        // The newest must be the ones retained; a trend needs the recent shape.
+        assert.equal(kept.at(-1)?.at, T0 + 39 * 1000);
+      } finally { cleanup(); }
+    });
+
+    test(`${name} pruning an empty store is a no-op`, () => {
+      const { store, cleanup } = make();
+      try {
+        assert.deepEqual(store.pruneOldData(T0), { clicks: 0, pricePoints: 0 });
+      } finally { cleanup(); }
+    });
+  }
+});

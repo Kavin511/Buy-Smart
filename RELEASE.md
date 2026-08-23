@@ -6,6 +6,11 @@ still genuinely unverified.
 
 ---
 
+> **Release ready is not production ready.** This document covers shipping a
+> build. The operational gaps that separate "it ships" from "it can carry real
+> traffic and real money" are in [Production readiness](#production-readiness) at
+> the end — read that before pointing users at it.
+
 ## Status
 
 | | Web | Android |
@@ -229,3 +234,53 @@ Stated plainly so nobody finds out at the wrong moment:
   `docs/compliance.md` before enabling it.
 - **Refurbished and grey-market listings** are not distinguished from new stock.
   This is the gap most likely to cost a user real money.
+
+---
+
+## Production readiness
+
+Shipping a correct build and running a service are different problems. What
+follows is the gap, worst first.
+
+### Handled
+
+- A production process **refuses to start** if it would serve fixture prices.
+  With no credentials the registry falls back to the demo catalog, and shoppers
+  would be spending real money on invented numbers. `ALLOW_FIXTURE_DATA=true`
+  exists for a staging box that wants that on purpose.
+- Both apps show an unmissable warning when the server is on demo data — the
+  small badge was not enough, and mobile showed nothing at all.
+- Click records and price series are pruned daily. Both grew without bound for
+  the life of the deployment.
+- Graceful shutdown, bounded request bodies, per-IP rate limiting, no internal
+  errors leaked to clients, no affiliate credentials in responses.
+
+### Blocking, in order
+
+1. **No observability.** No metrics, no tracing, no error reporting, no
+   alerting. You would learn about an outage from a review. Nothing else on this
+   list matters until you can see the service.
+2. **`node:sqlite` is an experimental Node API** — it prints
+   `ExperimentalWarning: SQLite ... might change at any time`. It was the right
+   call for zero-dependency development; for production either pin the Node
+   minor deliberately, or move to Postgres. Also: there is no backup, no
+   replication, and price history cannot be reconstructed if the file is lost.
+3. **Single instance only.** The cache, the rate limiter and the alert sweep are
+   all in-process. Two instances means the rate limit is really 2N and the sweep
+   runs twice. Horizontal scaling needs Redis for the first two and a single
+   scheduled worker for the third.
+4. **Live data coverage.** Only Amazon and Flipkart have official APIs, and
+   Amazon's requires qualifying sales first. Everything else needs page reads,
+   which are off by default and carry the constraints in
+   [compliance.md](docs/compliance.md) — including `robots.txt` parsing, which is
+   not implemented.
+5. **No match-quality monitoring.** The matcher is the product. A regression that
+   makes it return nothing, or worse return wrong products, would pass every test
+   and every health check. Sample and review real comparisons.
+6. **Abuse.** Per-IP rate limiting is all there is. A comparison is an expensive
+   fan-out, which makes it a cheap way to burn your marketplace quota.
+7. **No load testing.** The concurrency and timeout numbers are reasoned, not
+   measured.
+8. **Legal.** Privacy policy and terms are unpublished. See
+   [compliance.md](docs/compliance.md) for the affiliate-agreement obligations,
+   which are contractual, not advisory.

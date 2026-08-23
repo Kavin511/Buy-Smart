@@ -74,5 +74,17 @@ export interface Store {
   recordClick(click: ClickRecord): void;
   resolveClick(clickId: string): ClickRecord | null;
 
+  /**
+   * Drop data nobody needs any more.
+   *
+   * Click records are useful for attribution reconciliation for a few months,
+   * not forever, and a price series only needs enough points to draw a trend.
+   * Without this both tables grow without bound for the life of the deployment.
+   */
+  pruneOldData(now: number, options?: { clickRetentionDays?: number; maxPointsPerProduct?: number }): {
+    clicks: number;
+    pricePoints: number;
+  };
+
   close(): void;
 }
