@@ -201,6 +201,44 @@ export function marketplaceForHost(hostname: string): MarketplaceDescriptor | un
   return undefined;
 }
 
+/**
+ * Official URL shorteners, mapped to the marketplace they belong to.
+ *
+ * These carry no product id in the link itself — `amzn.in/d/0f4r72E3` only
+ * reveals its ASIN after an HTTP redirect. `parseProductUrl` stays offline and
+ * cannot follow that; a fetching layer (the API) expands the link and re-parses
+ * the result. This map is the allowlist that gates that expansion: only these
+ * hosts are ever followed, so the expander can never be pointed at an arbitrary
+ * URL. Third-party shorteners (bit.ly and the like) are deliberately absent —
+ * they can redirect anywhere, and following them would be an open relay.
+ */
+const SHORTENER_HOSTS = new Map<string, MarketplaceId>([
+  ['amzn.in', 'amazon_in'],
+  ['amzn.to', 'amazon_in'],
+  ['a.co', 'amazon_in'],
+  ['fkrt.it', 'flipkart'],
+  ['fkrt.cc', 'flipkart'],
+  ['fkrt.co', 'flipkart'],
+  ['dl.flipkart.com', 'flipkart'],
+]);
+
+/**
+ * The marketplace an official shortener host belongs to, or `undefined` if the
+ * host is not a shortener we will follow. Tolerates `www.` and subdomains the
+ * same way {@link marketplaceForHost} does.
+ */
+export function shortenerForHost(hostname: string): MarketplaceId | undefined {
+  const host = hostname.toLowerCase().replace(/^www\./, '');
+  const direct = SHORTENER_HOSTS.get(host);
+  if (direct) return direct;
+  const labels = host.split('.');
+  for (let i = 1; i < labels.length - 1; i += 1) {
+    const found = SHORTENER_HOSTS.get(labels.slice(i).join('.'));
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /** Marketplaces worth querying for a given category. */
 export function marketplacesForCategory(category: ProductCategory): readonly MarketplaceDescriptor[] {
   if (category === 'unknown') return DESCRIPTORS;

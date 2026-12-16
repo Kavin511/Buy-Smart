@@ -126,7 +126,7 @@ is no build step and nothing to compile natively.
 ## Commands
 
 ```bash
-npm test                 # 173 unit tests across core, providers, client, api
+npm test                 # 183 unit tests across core, providers, client, api
 npm run e2e:web          # web app under its production CSP (needs a built bundle)
 npm run e2e:mobile       # the React Native tree driven in a browser
 npm run typecheck        # all seven packages

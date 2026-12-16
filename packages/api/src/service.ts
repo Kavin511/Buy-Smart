@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { Comparison, Offer, PriceStats, ProductRef } from '@buy-smart/core';
 import {
   allMarketplaces, buildComparison, buildRegistry, formatMoney, getMarketplace, landedPrice,
-  parseProductUrl, priceStats, refKey as toRefKey, searchQueryForOffer, fromMajor,
+  parseProductUrl, priceStats, refKey as toRefKey, searchQueryForOffer, shortenerForHost, fromMajor,
 } from '@buy-smart/core';
 import type { AffiliateRegistry } from '@buy-smart/core';
 import { createProviderRegistry, type ProviderContext, type ProviderRegistry } from '@buy-smart/providers';
 import type { Config } from './config.ts';
 import type { Logger } from './log.ts';
 import { TtlCache } from './cache.ts';
+import { expandShortLink } from './expand-url.ts';
 import { createExpoPushSender, type PushSender } from './push.ts';
 import type { ClickRecord, DevicePlatform, DeviceToken, PriceAlert, Store } from './store/types.ts';
 
@@ -34,6 +35,8 @@ export interface ServiceDeps {
   readonly now?: () => number;
   readonly registry?: ProviderRegistry;
   readonly push?: PushSender;
+  /** Override short-link expansion. Injected in tests to avoid real network. */
+  readonly expandShortLink?: (url: string, signal?: AbortSignal) => Promise<string | null>;
 }
 
 const DAY_MS = 86_400_000;
@@ -48,6 +51,7 @@ export class ComparisonService {
   private readonly comparisons: TtlCache<Comparison>;
   private readonly offers: TtlCache<Offer | null>;
   private readonly push: PushSender;
+  private readonly expandShortLink: (url: string, signal?: AbortSignal) => Promise<string | null>;
 
   constructor(deps: ServiceDeps) {
     this.config = deps.config;
@@ -69,6 +73,15 @@ export class ComparisonService {
         ...(this.config.expoAccessToken ? { accessToken: this.config.expoAccessToken } : {}),
         logger: this.logger,
       });
+    const expandFetch = deps.fetch ?? globalThis.fetch;
+    this.expandShortLink =
+      deps.expandShortLink ??
+      ((url, signal) =>
+        expandShortLink(
+          url,
+          { fetch: expandFetch, logger: this.logger, isShortener: (h) => shortenerForHost(h) !== undefined },
+          signal,
+        ));
     this.comparisons = new TtlCache<Comparison>({ ttlMs: this.config.cacheTtlMs, clock: this.now });
     // Single offers are cached for a third as long: the extension badge asks for
     // them constantly, but a stale headline price is the one thing users notice.
@@ -103,7 +116,18 @@ export class ComparisonService {
 
   /** Resolve a shared URL to the offer the user is looking at. */
   async resolve(url: string, signal?: AbortSignal): Promise<Result<Offer>> {
-    const parsed = parseProductUrl(url);
+    let parsed = parseProductUrl(url);
+
+    // Official shorteners (`amzn.in/d/…`) carry no product id — the ASIN only
+    // appears after a redirect. Follow it once and re-parse the resolved URL.
+    if (!parsed.ok && parsed.error.kind === 'unsupported_marketplace' && shortenerForHost(parsed.error.hostname)) {
+      const expanded = await this.expandShortLink(url, signal);
+      if (expanded && expanded !== url) {
+        this.logger.info('short_link_expanded', { host: parsed.error.hostname });
+        parsed = parseProductUrl(expanded);
+      }
+    }
+
     if (!parsed.ok) {
       switch (parsed.error.kind) {
         case 'invalid_url':
